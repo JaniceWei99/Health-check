@@ -1,0 +1,16 @@
+{
+  "name": "体检纵览 Lite",
+  "short_name": "体检纵览",
+  "description": "纯前端体检报告管理与趋势分析工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f9fafb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
