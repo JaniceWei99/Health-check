@@ -5,11 +5,15 @@ import { v4 as uuidv4 } from 'uuid';
 import { extractTextFromPDF, parseReport } from '../lib/pdf-parser';
 import { findStandardName } from '../lib/alias-dict';
 import { addReport } from '../lib/db';
-import type { ParsedIndicator, Indicator, Report } from '../types';
+import type { ParsedIndicator, ParsedExamination, Indicator, Examination, Report } from '../types';
 
 interface EditableIndicator extends ParsedIndicator {
   standardName: string;
   category: string;
+  included: boolean;
+}
+
+interface EditableExamination extends ParsedExamination {
   included: boolean;
 }
 
@@ -22,6 +26,7 @@ export default function UploadPage() {
   const [reportDate, setReportDate] = useState('');
   const [institution, setInstitution] = useState('');
   const [indicators, setIndicators] = useState<EditableIndicator[]>([]);
+  const [examinations, setExaminations] = useState<EditableExamination[]>([]);
   const [rawText, setRawText] = useState('');
   const [step, setStep] = useState<'upload' | 'review'>('upload');
   const [saving, setSaving] = useState(false);
@@ -51,7 +56,13 @@ export default function UploadPage() {
         };
       });
 
+      const editableExaminations: EditableExamination[] = result.examinations.map(exam => ({
+        ...exam,
+        included: true,
+      }));
+
       setIndicators(editableIndicators);
+      setExaminations(editableExaminations);
       setStep('review');
     } catch (e) {
       console.error('PDF parse error:', e);
@@ -95,6 +106,31 @@ export default function UploadPage() {
     ]);
   };
 
+  const updateExamination = (index: number, field: string, value: string | boolean) => {
+    setExaminations(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const addManualExamination = () => {
+    setExaminations(prev => [
+      ...prev,
+      {
+        category: '',
+        finding: '',
+        conclusion: '',
+        status: 'info' as const,
+        included: true,
+      },
+    ]);
+  };
+
+  const removeExamination = (index: number) => {
+    setExaminations(prev => prev.filter((_, i) => i !== index));
+  };
+
   const removeIndicator = (index: number) => {
     setIndicators(prev => prev.filter((_, i) => i !== index));
   };
@@ -106,8 +142,9 @@ export default function UploadPage() {
     }
 
     const included = indicators.filter(ind => ind.included && ind.standardName);
-    if (included.length === 0) {
-      alert('至少需要一个指标');
+    const includedExams = examinations.filter(e => e.included && e.category);
+    if (included.length === 0 && includedExams.length === 0) {
+      alert('至少需要一个指标或检查项目');
       return;
     }
 
@@ -143,7 +180,16 @@ export default function UploadPage() {
         };
       });
 
-      await addReport(report, dbIndicators);
+      const dbExaminations: Examination[] = includedExams.map(exam => ({
+        id: uuidv4(),
+        reportId,
+        category: exam.category,
+        finding: exam.finding,
+        conclusion: exam.conclusion,
+        status: exam.status,
+      }));
+
+      await addReport(report, dbIndicators, dbExaminations);
       navigate('/reports');
     } catch (e) {
       console.error('Save error:', e);
@@ -206,7 +252,7 @@ export default function UploadPage() {
         <h2 className="text-2xl font-bold text-gray-800">确认解析结果</h2>
         <div className="flex gap-3">
           <button
-            onClick={() => { setStep('upload'); setIndicators([]); }}
+            onClick={() => { setStep('upload'); setIndicators([]); setExaminations([]); }}
             className="px-4 py-2 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 flex items-center gap-1"
           >
             <X className="w-4 h-4" /> 取消
@@ -361,6 +407,82 @@ export default function UploadPage() {
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Examinations section */}
+      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden mt-6">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200">
+          <h3 className="font-medium text-gray-700">
+            检查项目 {examinations.length} 项
+            {examinations.filter(e => !e.included).length > 0 &&
+              <span className="text-gray-400 ml-2">
+                （已排除 {examinations.filter(e => !e.included).length} 项）
+              </span>
+            }
+          </h3>
+          <button
+            onClick={addManualExamination}
+            className="px-3 py-1.5 text-xs bg-gray-100 hover:bg-gray-200 rounded-lg flex items-center gap-1"
+          >
+            <Plus className="w-3 h-3" /> 手动添加检查
+          </button>
+        </div>
+
+        <div className="divide-y divide-gray-100">
+          {examinations.length === 0 ? (
+            <div className="p-6 text-center text-gray-400 text-sm">未提取到检查项目，可手动添加</div>
+          ) : (
+            examinations.map((exam, idx) => (
+              <div key={idx} className={`p-4 ${!exam.included ? 'opacity-40' : ''}`}>
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={exam.included}
+                    onChange={e => updateExamination(idx, 'included', e.target.checked)}
+                    className="rounded mt-1"
+                  />
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="text"
+                        value={exam.category}
+                        onChange={e => updateExamination(idx, 'category', e.target.value)}
+                        placeholder="检查类别（如：腹部B超）"
+                        className="w-48 px-2 py-1 border border-gray-200 rounded text-sm font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      />
+                      <select
+                        value={exam.status}
+                        onChange={e => updateExamination(idx, 'status', e.target.value)}
+                        className="px-2 py-1 border border-gray-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      >
+                        <option value="normal">正常</option>
+                        <option value="abnormal">异常</option>
+                        <option value="info">待定</option>
+                      </select>
+                      <button onClick={() => removeExamination(idx)} className="ml-auto text-gray-400 hover:text-red-500">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <textarea
+                      value={exam.finding}
+                      onChange={e => updateExamination(idx, 'finding', e.target.value)}
+                      placeholder="检查所见"
+                      rows={2}
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                    <input
+                      type="text"
+                      value={exam.conclusion}
+                      onChange={e => updateExamination(idx, 'conclusion', e.target.value)}
+                      placeholder="结论/诊断"
+                      className="w-full px-2 py-1 border border-gray-200 rounded text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

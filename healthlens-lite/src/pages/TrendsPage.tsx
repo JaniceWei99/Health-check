@@ -7,6 +7,7 @@ import { TrendingUp, CheckCircle2 } from 'lucide-react';
 import { useAllData } from '../hooks/useDB';
 import { analyzeAllTrends } from '../lib/trend-analyzer';
 import type { TrendInfo } from '../types';
+import IndicatorName from '../components/IndicatorName';
 
 function TrendChart({ trend }: { trend: TrendInfo }) {
   const data = trend.values.map(v => ({
@@ -85,7 +86,7 @@ const TYPE_BADGE: Record<string, { class: string; text: string }> = {
 export default function TrendsPage() {
   const { reports, indicators, loading } = useAllData();
   const [selectedCategory, setSelectedCategory] = useState<string>('全部');
-  const [showStable, setShowStable] = useState(false);
+  const [showStable, setShowStable] = useState(true);
 
   const trends = useMemo(
     () => analyzeAllTrends(indicators, reports),
@@ -169,7 +170,7 @@ export default function TrendsPage() {
               <div key={trend.indicatorName} className="bg-white rounded-xl border border-gray-200 p-5">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <h3 className="font-semibold text-gray-800">{trend.indicatorName}</h3>
+                    <IndicatorName name={trend.indicatorName} className="font-semibold text-gray-800" />
                     <span className={`text-xs px-2 py-0.5 rounded-full ${badge.class}`}>
                       {badge.text}
                     </span>

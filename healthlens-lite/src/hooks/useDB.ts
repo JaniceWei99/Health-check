@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { db } from '../lib/db';
-import type { Report, Indicator } from '../types';
+import type { Report, Indicator, Examination } from '../types';
 
 export function useReports() {
   const [reports, setReports] = useState<Report[]>([]);
@@ -42,20 +42,23 @@ export function useIndicators(reportId?: string) {
 export function useAllData() {
   const [reports, setReports] = useState<Report[]>([]);
   const [indicators, setIndicators] = useState<Indicator[]>([]);
+  const [examinations, setExaminations] = useState<Examination[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const [r, i] = await Promise.all([
+    const [r, i, e] = await Promise.all([
       db.reports.orderBy('date').reverse().toArray(),
       db.indicators.toArray(),
+      db.examinations.toArray(),
     ]);
     setReports(r);
     setIndicators(i);
+    setExaminations(e);
     setLoading(false);
   }, []);
 
   useEffect(() => { refresh(); }, [refresh]);
 
-  return { reports, indicators, loading, refresh };
+  return { reports, indicators, examinations, loading, refresh };
 }

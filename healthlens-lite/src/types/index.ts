@@ -41,6 +41,15 @@ export interface TrendInfo {
   unit: string;
 }
 
+export interface Examination {
+  id: string;
+  reportId: string;
+  category: string;        // B超, X光, 妇科, 心电图, 眼科, 口腔, 外科, 内科, 耳鼻喉...
+  finding: string;         // 检查所见
+  conclusion: string;      // 结论/诊断
+  status: 'normal' | 'abnormal' | 'info';
+}
+
 export interface ParsedIndicator {
   rawName: string;
   value: number;
@@ -50,9 +59,17 @@ export interface ParsedIndicator {
   flag?: string;  // ↑ ↓ H L
 }
 
+export interface ParsedExamination {
+  category: string;
+  finding: string;
+  conclusion: string;
+  status: 'normal' | 'abnormal' | 'info';
+}
+
 export interface ParseResult {
   date?: string;
   institution?: string;
   indicators: ParsedIndicator[];
+  examinations: ParsedExamination[];
   rawText: string;
 }
